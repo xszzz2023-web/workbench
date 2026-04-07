@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工作台 — 我的项目管理</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --sidebar-w:220px;
+    --header-h:52px;
+    --blue:#0073ea;
+    --blue-dark:#0060c0;
+    --green:#00c875;
+    --red:#e2445c;
+    --orange:#fdab3d;
+    --purple:#a25ddc;
+    --gray:#c4c4c4;
+    --bg:#f6f7fb;
+    --sidebar-bg:#2b2d42;
+    --sidebar-text:#d1d5e4;
+    --text:#323338;
+    --border:#e6e9ef;
+    --radius:8px;
+  }
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh;overflow:hidden}
+
+  /* ── Sidebar ── */
+  #sidebar{width:var(--sidebar-w);background:var(--sidebar-bg);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
+  .sb-logo{padding:16px 18px;font-size:20px;font-weight:800;color:#fff;letter-spacing:-0.5px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #3d3f58}
+  .sb-logo span{background:var(--blue);border-radius:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .sb-section{padding:8px 0}
+  .sb-label{font-size:11px;color:#888;padding:6px 18px;text-transform:uppercase;letter-spacing:.8px}
+  .sb-item{padding:8px 18px;color:var(--sidebar-text);cursor:pointer;display:flex;align-items:center;gap:9px;font-size:14px;border-radius:0;transition:background .15s}
+  .sb-item:hover,.sb-item.active{background:#3d3f58;color:#fff}
+  .sb-item .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .sb-add{margin:4px 12px;padding:7px 12px;background:transparent;border:1px dashed #555;color:#aaa;border-radius:6px;cursor:pointer;font-size:13px;text-align:center;transition:all .2s}
+  .sb-add:hover{border-color:var(--blue);color:var(--blue)}
+  .sb-edit{font-size:11px;opacity:0;transition:opacity .15s;margin-left:2px;flex-shrink:0}
+  .sb-item:hover .sb-edit{opacity:1}
+
+  /* ── Main ── */
+  #main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  #topbar{height:var(--header-h);background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0}
+  #topbar h1{font-size:18px;font-weight:700;flex:1}
+  .btn{padding:7px 16px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:600;transition:all .15s}
+  .btn-primary{background:var(--blue);color:#fff}
+  .btn-primary:hover{background:var(--blue-dark)}
+  .btn-outline{background:#fff;color:var(--text);border:1px solid var(--border)}
+  .btn-outline:hover{background:var(--bg)}
+  #search{border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:13px;width:200px;outline:none}
+  #search:focus{border-color:var(--blue)}
+
+  /* ── View tabs ── */
+  .view-tabs{display:flex;gap:0;padding:0 20px;background:#fff;border-bottom:1px solid var(--border)}
+  .vtab{padding:10px 18px;font-size:13px;cursor:pointer;border-bottom:3px solid transparent;color:#676879;font-weight:500;transition:all .15s}
+  .vtab:hover{color:var(--text)}
+  .vtab.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+  /* ── Board / Table content ── */
+  #content{flex:1;overflow:auto;padding:20px}
+
+  /* ── Table view ── */
+  .board-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .board-title{font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
+
+  .table-wrap{background:#fff;border-radius:var(--radius);border:1px solid var(--border);overflow-x:auto;margin-bottom:24px}
+  .task-table{width:100%;border-collapse:collapse;min-width:620px}
+  .task-table thead tr{background:#f5f6f8}
+  .task-table th{padding:9px 12px;font-size:12px;color:#676879;font-weight:600;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border)}
+  .task-table td{padding:9px 12px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle}
+  .task-table tbody tr:last-child td{border-bottom:none}
+  .task-table tbody tr:hover td{background:#f9f9fb}
+  .task-table td.td-color{width:6px;padding:0;border-right:none}
+  .task-table td.td-name{min-width:160px}
+  .name-text{cursor:pointer;font-weight:500}
+  .name-text:hover{color:var(--blue)}
+
+  /* subtask status bar */
+  .sub-status-bar{height:24px;border-radius:5px;overflow:hidden;display:flex;cursor:pointer;width:120px;flex-shrink:0}
+  .sub-status-bar .seg{height:100%;transition:width .3s;position:relative}
+  .sub-status-bar:hover .seg::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#323338;color:#fff;font-size:11px;padding:3px 8px;border-radius:4px;white-space:nowrap;pointer-events:none;z-index:100}
+
+  /* subtask toggle arrow */
+  .sub-toggle{background:none;border:none;cursor:pointer;font-size:11px;color:#888;padding:2px 4px;border-radius:3px;transition:transform .2s,background .15s;flex-shrink:0}
+  .sub-toggle:hover{background:#eee}
+  .sub-toggle.open{transform:rotate(90deg)}
+  .sub-count{background:#e0edff;color:var(--blue);border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;margin-left:4px;flex-shrink:0}
+
+  /* subtask rows */
+  .sub-section{display:none}
+  .sub-section.open{display:table-row-group}
+  .sub-header-row td{background:#f0f5ff;font-size:11px;color:#676879;font-weight:600;padding:5px 10px;border-bottom:1px solid #dce6f7}
+  .sub-row td{background:#f7f9ff;border-bottom:1px solid #e8eef8;padding:7px 10px;font-size:13px}
+  .sub-row:hover td{background:#eef3ff}
+  .sub-row td.sub-color{width:4px;padding:0;background:#0073ea}
+  .sub-name{cursor:pointer;font-size:13px}
+  .sub-name:hover{color:var(--blue)}
+  .sub-add-row td{background:#f7f9ff;border-bottom:none;padding:6px 10px}
+  .sub-add-btn{background:none;border:none;color:var(--blue);font-size:13px;font-weight:600;cursor:pointer;padding:2px 0}
+  .sub-add-btn:hover{text-decoration:underline}
+
+  /* status badge */
+  .status-badge{border-radius:4px;padding:6px 0;font-size:13px;font-weight:700;color:#fff;cursor:pointer;width:120px;text-align:center;user-select:none;white-space:nowrap;display:inline-block}
+  .priority-badge{border-radius:4px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;min-width:56px;text-align:center;white-space:nowrap;display:inline-block}
+
+  /* avatar */
+  .avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+
+  /* timeline progress bar */
+  .tl-bar{position:relative;width:140px;height:26px;border-radius:13px;background:#dde3ef;overflow:hidden;cursor:pointer;flex-shrink:0}
+  .tl-bar-fill{position:absolute;left:0;top:0;height:100%;border-radius:13px;transition:width .3s}
+  .tl-bar-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25);pointer-events:none;transition:opacity .15s}
+  .tl-bar-label.dates{opacity:1}
+  .tl-bar-label.days{opacity:0}
+  .tl-bar:hover .tl-bar-label.dates{opacity:0}
+  .tl-bar:hover .tl-bar-label.days{opacity:1}
+  .tl-empty{font-size:12px;color:#bbb;cursor:pointer}
+  .tl-empty:hover{color:var(--blue)}
+
+  /* add item row */
+  .add-item-row{padding:8px 16px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--blue);font-size:13px;font-weight:600;border-top:1px solid var(--border);background:#fafbff}
+  .add-item-row:hover{background:#eef4ff}
+
+  /* ── Kanban view ── */
+  #kanban{display:flex;gap:16px;align-items:flex-start;padding-bottom:20px}
+  .k-col{min-width:280px;background:#fff;border-radius:var(--radius);border:1px solid var(--border);overflow:hidden}
+  .k-col-header{padding:12px 14px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between}
+  .k-col-header .count{background:#f0f0f0;border-radius:10px;padding:2px 8px;font-size:11px;color:#666}
+  .k-card{margin:0 10px 10px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:12px;cursor:pointer;transition:box-shadow .15s}
+  .k-card:hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .k-card-title{font-size:13px;font-weight:600;margin-bottom:8px;line-height:1.4}
+  .k-card-meta{display:flex;align-items:center;gap:6px;font-size:11px;color:#888}
+  .k-add{padding:10px;text-align:center;color:var(--blue);font-size:13px;font-weight:600;cursor:pointer;border-top:1px solid var(--border)}
+  .k-add:hover{background:#eef4ff}
+
+  /* ── Meeting Notes ── */
+  #notes-layout{display:flex;height:100%;gap:0;overflow:hidden}
+  #notes-list{width:260px;flex-shrink:0;border-right:1px solid var(--border);background:#fff;display:flex;flex-direction:column;overflow:hidden}
+  #notes-list-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  #notes-list-header h3{font-size:14px;font-weight:700}
+  .note-add-btn{background:var(--blue);color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer}
+  .note-add-btn:hover{background:var(--blue-dark)}
+  #notes-list-items{flex:1;overflow-y:auto}
+  .note-item{padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s}
+  .note-item:hover{background:var(--bg)}
+  .note-item.active{background:#eef4ff;border-left:3px solid var(--blue)}
+  .note-item .note-title{font-size:13px;font-weight:600;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .note-item .note-meta{font-size:11px;color:#888;display:flex;justify-content:space-between}
+  .note-item .note-preview{font-size:12px;color:#999;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #notes-editor{flex:1;display:flex;flex-direction:column;overflow:hidden;background:#fff}
+  #notes-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#bbb;gap:12px}
+  #notes-empty .big-icon{font-size:52px}
+  #note-editor-header{padding:16px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+  #note-title-input{flex:1;border:none;font-size:18px;font-weight:700;outline:none;color:var(--text)}
+  #note-title-input::placeholder{color:#ccc}
+  .note-del-btn{background:none;border:none;color:#ccc;cursor:pointer;font-size:18px;padding:4px}
+  .note-del-btn:hover{color:var(--red)}
+  #note-meta-bar{padding:6px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;font-size:12px;color:#888}
+  #note-body{flex:1;overflow-y:auto;padding:20px 24px}
+  #note-body-input{width:100%;height:100%;border:none;outline:none;font-size:14px;line-height:1.8;resize:none;color:var(--text);font-family:inherit}
+  #note-body-input::placeholder{color:#ccc}
+
+  /* ── Gantt ── */
+  #gantt-wrap{display:flex;flex-direction:column;background:#fff;border-radius:var(--radius);border:1px solid var(--border);overflow:hidden}
+  #gantt-scroll{overflow-x:auto}
+  .gantt-table{border-collapse:collapse;width:100%;table-layout:fixed}
+  .gantt-table th,.gantt-table td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:0;white-space:nowrap}
+  .gantt-table th{background:#f5f6f8;font-size:11px;color:#676879;font-weight:600;text-align:center;height:32px;vertical-align:middle}
+  .gantt-table td{height:38px;vertical-align:middle}
+  .g-name-col{width:200px;min-width:200px;max-width:200px;position:sticky;left:0;background:#fff;z-index:10;border-right:2px solid var(--border) !important}
+  .g-name-col.head{background:#f5f6f8}
+  .g-name-cell{padding:0 12px;font-size:13px;display:flex;align-items:center;gap:6px;overflow:hidden}
+  .g-name-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .g-group-row td{background:#f0f4ff;font-weight:700;font-size:13px}
+  .g-day-col{width:32px;min-width:32px}
+  .g-today{background:#fff8e1 !important}
+  .g-today-head{background:#fdab3d !important;color:#fff !important;border-radius:4px}
+  .gantt-bar-cell{position:relative;padding:0}
+  .gantt-bar{position:absolute;top:7px;height:24px;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;box-shadow:0 1px 4px rgba(0,0,0,.15);transition:opacity .15s}
+  .gantt-bar:hover{opacity:.85}
+  .g-weekend{background:#f9f9f9}
+
+  /* ── Modal ── */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center}
+  .overlay.hidden{display:none}
+  .modal{background:#fff;border-radius:10px;width:560px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.2)}
+  .modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .modal-header h2{font-size:17px;font-weight:700}
+  .modal-close{font-size:22px;cursor:pointer;color:#888;line-height:1;background:none;border:none}
+  .modal-body{padding:20px 24px}
+  .form-group{margin-bottom:16px}
+  .form-group label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#676879}
+  .form-group input,.form-group select,.form-group textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:14px;outline:none;font-family:inherit}
+  .form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--blue)}
+  .form-group textarea{resize:vertical;min-height:80px}
+  .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+
+  /* dropdown trigger */
+  .dropdown{position:relative;display:inline-block}
+
+  /* global popup panel — fixed to viewport */
+  #global-popup{position:fixed;z-index:1000;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,.18);padding:8px;display:none;min-width:160px}
+  #global-popup.open{display:block}
+
+  /* status popup buttons */
+  .status-pop-btn{width:100%;padding:11px 0;border:none;border-radius:6px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;text-align:center;transition:opacity .15s;margin-bottom:6px;display:block}
+  .status-pop-btn:last-child{margin-bottom:0}
+  .status-pop-btn:hover{opacity:.85}
+
+  /* priority popup items */
+  .pri-pop-item{padding:8px 14px;display:flex;align-items:center;gap:8px;border-radius:6px;cursor:pointer;font-size:13px}
+  .pri-pop-item:hover{background:var(--bg)}
+  .pri-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+  /* toast */
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#323338;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none}
+  #toast.show{opacity:1}
+
+  /* scrollbar */
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+
+  /* responsive sidebar toggle */
+  #sb-toggle{display:none;background:none;border:none;font-size:20px;cursor:pointer;padding:4px 8px}
+  @media(max-width:700px){
+    #sidebar{position:fixed;left:-100%;top:0;bottom:0;z-index:200;transition:left .25s}
+    #sidebar.open{left:0}
+    #sb-toggle{display:block}
+  }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav id="sidebar">
+  <div class="sb-logo"><span>🗂</span> 工作台</div>
+  <div class="sb-section">
+    <div class="sb-label">视图</div>
+    <div class="sb-item active" onclick="switchView('table')" id="nav-table">📋 看板列表</div>
+    <div class="sb-item" onclick="switchView('kanban')" id="nav-kanban">🗃 看板卡片</div>
+    <div class="sb-item" onclick="switchView('dashboard')" id="nav-dashboard">📅 甘特图</div>
+    <div class="sb-item" onclick="switchView('notes')" id="nav-notes">📝 会议纪要</div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-label">项目组</div>
+    <div id="sb-groups"></div>
+    <div class="sb-add" onclick="addGroup()">＋ 新建项目组</div>
+  </div>
+</nav>
+
+<!-- Main -->
+<div id="main">
+  <div id="topbar">
+    <button id="sb-toggle" onclick="toggleSidebar()">☰</button>
+    <h1 id="board-title">全部任务</h1>
+    <input id="search" type="text" placeholder="🔍 搜索任务…" oninput="renderContent()">
+    <button class="btn btn-outline" onclick="openNewItemModal()">＋ 新建任务</button>
+  </div>
+  <div class="view-tabs">
+    <div class="vtab active" id="tab-table" onclick="switchView('table')">列表</div>
+    <div class="vtab" id="tab-kanban" onclick="switchView('kanban')">看板</div>
+    <div class="vtab" id="tab-dashboard" onclick="switchView('dashboard')">甘特图</div>
+    <div class="vtab" id="tab-notes" onclick="switchView('notes')">会议纪要</div>
+  </div>
+  <div id="content"></div>
+</div>
+
+<!-- Modal -->
+<div class="overlay hidden" id="overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2 id="modal-title">新建任务</h2>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<div id="global-popup"></div>
+<div id="toast"></div>
+
+<script>
+// ── Data ────────────────────────────────────────────────────
+const COLORS = ['#e2445c','#00c875','#0073ea','#fdab3d','#a25ddc','#037f4c','#ff642e','#0086c0'];
+const STATUS_OPTIONS = [
+  {label:'未开始',color:'#c4c4c4'},
+  {label:'进行中',color:'#0073ea'},
+  {label:'已完成',color:'#00c875'},
+  {label:'卡住了',color:'#e2445c'},
+  {label:'待审核',color:'#fdab3d'},
+];
+const PRIORITY_OPTIONS = [
+  {label:'紧急',color:'#e2445c',bg:'#fce9ec'},
+  {label:'高',color:'#fdab3d',bg:'#fff3de'},
+  {label:'中',color:'#0073ea',bg:'#e0edff'},
+  {label:'低',color:'#c4c4c4',bg:'#f4f4f4'},
+];
+const MEMBERS = ['张三','李四','王五','赵六','陈七'];
+const AVATAR_COLORS = ['#e2445c','#0073ea','#00c875','#a25ddc','#fdab3d'];
+
+let state = loadState();
+let currentView = 'table';
+let currentGroupFilter = null;
+let editingItemId = null;
+
+function loadState(){
+  try{
+    const s = localStorage.getItem('workbench_v3');
+    if(s) return JSON.parse(s);
+  }catch(e){}
+  // Default data
+  return {
+    notes:[
+      {id:'n1',title:'项目启动会议',date:'2026-04-01',attendees:'张三、李四、王五',body:'1. 确认项目目标与范围\n2. 分配各模块负责人\n3. 制定初步里程碑计划\n\n行动项：\n- 李四负责搭建开发环境（4月5日前）\n- 张三输出首页原型（4月10日前）'},
+      {id:'n2',title:'第一次周会',date:'2026-04-07',attendees:'全员',body:'本周进展：\n- 首页原型已完成线框图\n- 开发环境已搭建完毕\n\n下周计划：\n- 完成高保真设计稿\n- 开始后端API开发\n\n待解决问题：无'},
+    ],
+    groups:[
+      {id:'g1',name:'产品开发',color:'#0073ea'},
+      {id:'g2',name:'市场推广',color:'#e2445c'},
+      {id:'g3',name:'运营支持',color:'#00c875'},
+    ],
+    items:[
+      {id:'i1',gid:'g1',name:'完成首页原型设计',status:'进行中',priority:'高',assignee:'张三',start:'2026-04-03',due:'2026-04-15',notes:'需要和UI团队对齐',subtasks:[
+        {id:'s1a',name:'绘制线框图',status:'已完成',assignee:'张三'},
+        {id:'s1b',name:'高保真设计稿',status:'进行中',assignee:'张三'},
+      ]},
+      {id:'i2',gid:'g1',name:'搭建后端API接口',status:'未开始',priority:'紧急',assignee:'李四',start:'2026-04-18',due:'2026-04-28',notes:'',subtasks:[]},
+      {id:'i3',gid:'g1',name:'用户测试第一轮',status:'未开始',priority:'中',assignee:'王五',start:'',due:'2026-04-28',notes:'招募10名测试用户',subtasks:[]},
+      {id:'i4',gid:'g1',name:'修复登录页Bug',status:'已完成',priority:'高',assignee:'张三',start:'2026-04-05',due:'2026-04-07',notes:'',subtasks:[]},
+      {id:'i5',gid:'g2',name:'制作产品宣传视频',status:'进行中',priority:'高',assignee:'赵六',due:'2026-04-18',notes:'',subtasks:[]},
+      {id:'i6',gid:'g2',name:'社交媒体账号运营',status:'卡住了',priority:'中',assignee:'陈七',due:'2026-04-10',notes:'等待内容审核',subtasks:[]},
+      {id:'i7',gid:'g2',name:'KOL合作洽谈',status:'未开始',priority:'低',assignee:'赵六',due:'2026-04-25',notes:'',subtasks:[]},
+      {id:'i8',gid:'g3',name:'客服知识库更新',status:'待审核',priority:'中',assignee:'陈七',due:'2026-04-12',notes:'',subtasks:[]},
+      {id:'i9',gid:'g3',name:'新用户引导流程优化',status:'进行中',priority:'高',assignee:'王五',due:'2026-04-22',notes:'',subtasks:[]},
+    ]
+  };
+}
+
+function saveState(){localStorage.setItem('workbench_v3',JSON.stringify(state))}
+
+function uid(){return 'id'+Date.now()+Math.random().toString(36).slice(2,6)}
+
+// ── Helpers ─────────────────────────────────────────────────
+function statusInfo(label){return STATUS_OPTIONS.find(s=>s.label===label)||STATUS_OPTIONS[0]}
+function priorityInfo(label){return PRIORITY_OPTIONS.find(p=>p.label===label)||PRIORITY_OPTIONS[3]}
+function memberColor(name){const i=MEMBERS.indexOf(name);return AVATAR_COLORS[i>=0?i:0]}
+function memberInitial(name){return name?name[0]:'?'}
+function formatDate(d){
+  if(!d) return '';
+  const today=new Date().toISOString().slice(0,10);
+  return {date:d,overdue:d<today&&true};
+}
+function getItems(filter=''){
+  let items=state.items;
+  if(currentGroupFilter) items=items.filter(i=>i.gid===currentGroupFilter);
+  if(filter) items=items.filter(i=>i.name.includes(filter)||i.assignee.includes(filter)||i.status.includes(filter));
+  return items;
+}
+
+// ── Sidebar ─────────────────────────────────────────────────
+function renderSidebar(){
+  const el=document.getElementById('sb-groups');
+  el.innerHTML=state.groups.map(g=>`
+    <div class="sb-item ${currentGroupFilter===g.id?'active':''}"
+         onclick="filterGroup('${g.id}')"
+         ondblclick="renameGroup(event,'${g.id}')"
+         title="单击筛选 · 双击改名">
+      <span class="dot" style="background:${g.color}"></span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${g.name}</span>
+      <span class="sb-edit" onclick="renameGroup(event,'${g.id}')" title="改名">✏️</span>
+    </div>`).join('');
+  if(currentGroupFilter){
+    const g=state.groups.find(x=>x.id===currentGroupFilter);
+    document.getElementById('board-title').textContent=g?g.name:'全部任务';
+  } else {
+    document.getElementById('board-title').textContent='全部任务';
+  }
+}
+
+function renameGroup(e, gid){
+  e.stopPropagation();
+  const g=state.groups.find(x=>x.id===gid);
+  if(!g) return;
+  const newName=prompt('修改项目组名称：', g.name);
+  if(newName && newName.trim() && newName.trim()!==g.name){
+    g.name=newName.trim();
+    saveState(); renderSidebar(); renderContent(); toast('项目组已重命名');
+  }
+}
+
+function filterGroup(gid){
+  currentGroupFilter=currentGroupFilter===gid?null:gid;
+  renderSidebar();
+  renderContent();
+}
+
+function addGroup(){
+  const name=prompt('新建项目组名称：');
+  if(!name) return;
+  const color=COLORS[Math.floor(Math.random()*COLORS.length)];
+  state.groups.push({id:uid(),name,color});
+  saveState(); renderSidebar(); toast('项目组已创建');
+}
+
+// ── View switch ──────────────────────────────────────────────
+function switchView(v){
+  currentView=v;
+  ['table','kanban','dashboard','notes'].forEach(x=>{
+    document.getElementById('tab-'+x)?.classList.toggle('active',x===v);
+    document.getElementById('nav-'+x)?.classList.toggle('active',x===v);
+  });
+  renderContent();
+}
+
+function renderContent(){
+  const q=document.getElementById('search').value.trim();
+  if(currentView==='table') renderTable(q);
+  else if(currentView==='kanban') renderKanban(q);
+  else if(currentView==='notes') renderNotes();
+  else renderDashboard();
+}
+
+// ── Table view ───────────────────────────────────────────────
+function renderTable(q=''){
+  const groups = currentGroupFilter
+    ? state.groups.filter(g=>g.id===currentGroupFilter)
+    : state.groups;
+
+  let html='';
+  groups.forEach(g=>{
+    const items=state.items.filter(i=>i.gid===g.id&&(!q||i.name.includes(q)||i.assignee.includes(q)||i.status.includes(q)));
+    html+=`
+    <div class="board-header">
+      <div class="board-title" onclick="toggleGroup('${g.id}')">
+        <span style="color:${g.color}">▼</span> ${g.name}
+        <span style="background:${g.color}22;color:${g.color};border-radius:10px;padding:1px 8px;font-size:11px;margin-left:4px">${items.length}</span>
+      </div>
+    </div>
+    <div class="table-wrap" id="group-${g.id}">
+      <table class="task-table">
+        <thead><tr>
+          <th style="width:6px;padding:0"></th>
+          <th>任务名称</th>
+          <th>状态</th>
+          <th>优先级</th>
+          <th>负责人</th>
+          <th>时间轴</th>
+        </tr></thead>
+        ${items.map(item=>`<tbody>${renderRow(item,g.color)}</tbody>`).join('')}
+      </table>
+      <div class="add-item-row" onclick="openNewItemModal('${g.id}')">＋ 添加任务</div>
+    </div>`;
+  });
+
+  if(!html){
+    html=`<div style="text-align:center;padding:60px;color:#888"><div style="font-size:48px;margin-bottom:16px">📋</div><div style="font-size:16px">还没有任务，点击"新建任务"开始吧</div></div>`;
+  }
+  document.getElementById('content').innerHTML=html;
+}
+
+function renderRow(item, groupColor){
+  const st=statusInfo(item.status);
+  const pr=priorityInfo(item.priority);
+  const d=formatDate(item.due);
+  const subs=item.subtasks||[];
+  const hasOpen=expandedItems.has(item.id);
+  return `
+  <tr>
+    <td class="td-color" style="background:${groupColor}"></td>
+    <td class="td-name">
+      <div style="display:flex;align-items:center;gap:4px">
+        <button class="sub-toggle ${hasOpen?'open':''}" onclick="toggleSubtasks('${item.id}')" title="展开子任务">▶</button>
+        <span class="name-text" onclick="openEditModal('${item.id}')">${item.name}</span>
+        ${subs.length?`<span class="sub-count">${subs.length}</span>`:''}
+      </div>
+    </td>
+    <td>${renderStatusCell(item)}</td>
+    <td><div class="priority-badge" style="color:${pr.color};background:${pr.bg};cursor:pointer" onclick="showPriorityPop(event,'${item.id}')">${item.priority}</div></td>
+    <td style="white-space:nowrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="avatar" style="background:${memberColor(item.assignee)}">${memberInitial(item.assignee)}</div>
+        <span>${item.assignee}</span>
+      </div>
+    </td>
+    <td>${renderTimeline(item)}</td>
+  </tr>
+  ${renderSubtaskSection(item, hasOpen)}`
+}
+
+function renderTimeline(item){
+  const start = item.start||'';
+  const end   = item.due||'';
+  const today = new Date().toISOString().slice(0,10);
+  if(!start && !end) return `<span class="tl-empty" onclick="openEditModal('${item.id}')">＋ 设置时间</span>`;
+
+  const msDay = 86400000;
+  const totalDays = (start && end) ? Math.max(1, Math.round((new Date(end)-new Date(start))/msDay)+1) : null;
+  const elapsed   = start ? Math.round((new Date(Math.min(new Date(today),new Date(end||today)))-new Date(start))/msDay)+1 : 0;
+  const pct = totalDays ? Math.min(100, Math.max(0, Math.round(elapsed/totalDays*100))) : 0;
+
+  const isDone    = item.status==='已完成';
+  const isOverdue = end && end<today && !isDone;
+  const isFuture  = start && start>today;
+
+  const fillColor = isDone ? '#00c875' : isOverdue ? '#e2445c' : isFuture ? '#8bb8f0' : '#0073ea';
+  const fillPct   = isDone ? 100 : pct;
+
+  const fmtShort = d => {
+    if(!d) return '?';
+    const [,m,day] = d.split('-');
+    return `${+m}/${+day}`;
+  };
+  const datesLabel = `${fmtShort(start)} - ${fmtShort(end)}`;
+  const daysLabel  = totalDays ? `${totalDays}天` : (end ? fmtShort(end) : '');
+
+  return `<div class="tl-bar" onclick="openEditModal('${item.id}')">
+    <div class="tl-bar-fill" style="width:${fillPct}%;background:${fillColor}"></div>
+    <div class="tl-bar-label dates">${datesLabel}</div>
+    <div class="tl-bar-label days">${daysLabel}</div>
+  </div>`;
+}
+
+function renderSubtaskSection(item, isOpen){
+  const subs=item.subtasks||[];
+  return `
+  <tbody class="sub-section ${isOpen?'open':''}" id="sub-${item.id}">
+    <tr class="sub-header-row">
+      <td></td><td>子任务</td><td>状态</td><td></td>
+      <td>负责人</td><td></td>
+    </tr>
+    ${subs.map(s=>renderSubRow(item.id, s)).join('')}
+    <tr class="sub-add-row">
+      <td></td>
+      <td colspan="5"><button class="sub-add-btn" onclick="addSubtask('${item.id}')">＋ 添加子任务</button></td>
+    </tr>
+  </tbody>`
+}
+
+function renderSubRow(parentId, sub){
+  const st=statusInfo(sub.status);
+  return `
+  <tr class="sub-row">
+    <td class="sub-color"></td>
+    <td><span class="sub-name" onclick="editSubtask('${parentId}','${sub.id}')">${sub.name}</span></td>
+    <td><div class="status-badge" style="background:${st.color};cursor:pointer;font-size:12px;padding:4px 10px" onclick="showSubStatusPop(event,'${parentId}','${sub.id}')">${sub.status}</div></td>
+    <td></td>
+    <td style="white-space:nowrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="avatar" style="background:${memberColor(sub.assignee)};width:22px;height:22px;font-size:10px">${memberInitial(sub.assignee)}</div>
+        <span style="font-size:13px">${sub.assignee||'—'}</span>
+      </div>
+    </td>
+    <td><button style="background:none;border:none;color:#ccc;cursor:pointer;font-size:14px" onclick="deleteSubtask('${parentId}','${sub.id}')" title="删除">✕</button></td>
+  </tr>`
+}
+
+function toggleGroup(gid){
+  const el=document.getElementById('group-'+gid);
+  if(el) el.style.display=el.style.display==='none'?'':'none';
+}
+
+// ── Kanban view ──────────────────────────────────────────────
+function renderKanban(q=''){
+  const items=getItems(q);
+  let html='<div id="kanban">';
+  STATUS_OPTIONS.forEach(st=>{
+    const col=items.filter(i=>i.status===st.label);
+    html+=`
+    <div class="k-col">
+      <div class="k-col-header">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${st.color};margin-right:6px"></span>${st.label}</span>
+        <span class="count">${col.length}</span>
+      </div>
+      ${col.map(item=>{
+        const pr=priorityInfo(item.priority);
+        const g=state.groups.find(g=>g.id===item.gid);
+        return `
+        <div class="k-card" onclick="openEditModal('${item.id}')">
+          <div class="k-card-title">${item.name}</div>
+          <div class="k-card-meta">
+            <span class="priority-badge" style="color:${pr.color};background:${pr.bg};padding:2px 6px;font-size:11px">${item.priority}</span>
+            ${g?`<span style="color:${g.color};font-size:11px">● ${g.name}</span>`:''}
+            <div style="flex:1"></div>
+            <div class="avatar" style="background:${memberColor(item.assignee)};width:20px;height:20px;font-size:9px" title="${item.assignee}">${memberInitial(item.assignee)}</div>
+          </div>
+        </div>`;
+      }).join('')}
+      <div class="k-add" onclick="openNewItemModal(null,'${st.label}')">＋ 添加任务</div>
+    </div>`;
+  });
+  html+='</div>';
+  document.getElementById('content').innerHTML=html;
+}
+
+// ── Gantt Chart ──────────────────────────────────────────────
+function renderDashboard(){
+  const items = getItems();
+  const today = new Date().toISOString().slice(0,10);
+
+  const addDays = (d,n)=>{ const dt=new Date(d); dt.setDate(dt.getDate()+n); return dt.toISOString().slice(0,10); };
+
+  // Date range: cover all tasks, pad ±4 days
+  let minD=today, maxD=today;
+  items.forEach(i=>{
+    if(i.start) minD = i.start<minD ? i.start : minD;
+    if(i.due)   maxD = i.due  >maxD ? i.due   : maxD;
+  });
+  minD = addDays(minD,-4);
+  maxD = addDays(maxD, 4);
+
+  // All days in range
+  const days=[];
+  for(let d=new Date(minD), end=new Date(maxD); d<=end; d.setDate(d.getDate()+1))
+    days.push(d.toISOString().slice(0,10));
+
+  // Month header
+  const months=[];
+  days.forEach(d=>{
+    const [y,m]=d.split('-'), key=`${y}-${m}`;
+    if(!months.length||months[months.length-1].key!==key) months.push({key,label:`${+m}月`,span:1});
+    else months[months.length-1].span++;
+  });
+
+  const monthRow=`<tr>
+    <th class="g-name-col head">任务名称</th>
+    ${months.map(m=>`<th colspan="${m.span}">${m.label}</th>`).join('')}
+  </tr>`;
+
+  const dayRow=`<tr>
+    <th class="g-name-col head"></th>
+    ${days.map(d=>{
+      const wd=new Date(d).getDay(), isT=d===today;
+      return `<th class="g-day-col${isT?' g-today-head':''}">${+d.split('-')[2]}</th>`;
+    }).join('')}
+  </tr>`;
+
+  // Task rows — color each cell in range
+  const groups=currentGroupFilter?state.groups.filter(g=>g.id===currentGroupFilter):state.groups;
+  let body='';
+  groups.forEach(g=>{
+    const gItems=items.filter(i=>i.gid===g.id);
+    if(!gItems.length) return;
+
+    // Group header row
+    body+=`<tr class="g-group-row">
+      <td class="g-name-col"><div class="g-name-cell">
+        <span class="dot" style="background:${g.color}"></span>${g.name}
+      </div></td>
+      ${days.map(d=>`<td class="${cellCls(d,today)}"></td>`).join('')}
+    </tr>`;
+
+    gItems.forEach(item=>{
+      const st=statusInfo(item.status);
+      const s=item.start||'', e=item.due||'';
+      const hasBar=s&&e&&s<=e;
+
+      const cells=days.map((d,i)=>{
+        const base=cellCls(d,today);
+        if(!hasBar) return `<td class="${base}"></td>`;
+        const inRange = d>=s && d<=e;
+        const isFirst = d===s;
+        const isLast  = d===e;
+        if(!inRange) return `<td class="${base}"></td>`;
+        // rounded corners via border-radius on first/last cell content
+        const radius = isFirst&&isLast?'6px':isFirst?'6px 0 0 6px':isLast?'0 6px 6px 0':'0';
+        return `<td class="${base}" style="padding:5px 0">
+          <div style="height:24px;background:${st.color};border-radius:${radius};opacity:.9;cursor:pointer"
+               onclick="openEditModal('${item.id}')"></div>
+        </td>`;
+      }).join('');
+
+      body+=`<tr>
+        <td class="g-name-col"><div class="g-name-cell">
+          <span style="width:8px;height:8px;border-radius:50%;background:${st.color};flex-shrink:0;display:inline-block"></span>
+          <span class="g-name-text" title="${item.name}">${item.name}</span>
+        </div></td>
+        ${cells}
+      </tr>`;
+    });
+  });
+
+  document.getElementById('content').innerHTML=`
+    <div id="gantt-wrap"><div id="gantt-scroll">
+      <table class="gantt-table">
+        <thead>${monthRow}${dayRow}</thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div></div>`;
+
+  // Scroll so today is visible
+  const todayIdx=days.indexOf(today);
+  if(todayIdx>0) document.getElementById('gantt-scroll').scrollLeft=Math.max(0,(todayIdx-5)*32);
+}
+
+function cellCls(d,today){
+  const wd=new Date(d).getDay();
+  return d===today?'g-today':wd===0||wd===6?'g-weekend':'';
+}
+
+// ── Modal ────────────────────────────────────────────────────
+function openNewItemModal(gid=null, defaultStatus='未开始'){
+  editingItemId=null;
+  document.getElementById('modal-title').textContent='新建任务';
+  const defaultGid = gid || (currentGroupFilter) || (state.groups[0]?.id) || '';
+  document.getElementById('modal-body').innerHTML=itemForm(null, defaultGid, defaultStatus);
+  document.getElementById('modal-footer').innerHTML=`
+    <button class="btn btn-outline" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" onclick="saveItem()">创建任务</button>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function openEditModal(id){
+  editingItemId=id;
+  const item=state.items.find(i=>i.id===id);
+  if(!item) return;
+  document.getElementById('modal-title').textContent='编辑任务';
+  document.getElementById('modal-body').innerHTML=itemForm(item, item.gid, item.status);
+  document.getElementById('modal-footer').innerHTML=`
+    <button class="btn" style="background:#fff;color:#e2445c;border:1px solid #e2445c;margin-right:auto" onclick="deleteItem('${id}')">删除</button>
+    <button class="btn btn-outline" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" onclick="saveItem()">保存</button>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function itemForm(item, defaultGid, defaultStatus){
+  const gOptions=state.groups.map(g=>`<option value="${g.id}" ${g.id===defaultGid?'selected':''}>${g.name}</option>`).join('');
+  const stOptions=STATUS_OPTIONS.map(s=>`<option ${(item?item.status:defaultStatus)===s.label?'selected':''}>${s.label}</option>`).join('');
+  const prOptions=PRIORITY_OPTIONS.map(p=>`<option ${(item?item.priority:'中')===p.label?'selected':''}>${p.label}</option>`).join('');
+  const mOptions=MEMBERS.map(m=>`<option ${(item?item.assignee:MEMBERS[0])===m?'selected':''}>${m}</option>`).join('');
+  return `
+  <div class="form-group"><label>任务名称 *</label><input id="f-name" value="${item?item.name:''}" placeholder="输入任务名称…"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="form-group"><label>项目组</label><select id="f-gid">${gOptions}</select></div>
+    <div class="form-group"><label>状态</label><select id="f-status">${stOptions}</select></div>
+    <div class="form-group"><label>优先级</label><select id="f-priority">${prOptions}</select></div>
+    <div class="form-group"><label>负责人</label><select id="f-assignee">${mOptions}</select></div>
+    <div class="form-group"><label>起始日期</label><input type="date" id="f-start" value="${item?item.start||'':''}" onchange="calcDays()"></div>
+    <div class="form-group"><label>截止日期</label><input type="date" id="f-due" value="${item?item.due||'':''}" onchange="calcDays()"></div>
+  </div>
+  <div id="days-hint" style="font-size:12px;color:#888;margin-bottom:12px"></div>
+  <div class="form-group"><label>备注</label><textarea id="f-notes">${item?item.notes:''}</textarea></div>`;
+}
+
+function saveItem(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){alert('请输入任务名称');return;}
+  const data={
+    name,
+    gid:document.getElementById('f-gid').value,
+    status:document.getElementById('f-status').value,
+    priority:document.getElementById('f-priority').value,
+    assignee:document.getElementById('f-assignee').value,
+    start:document.getElementById('f-start').value,
+    due:document.getElementById('f-due').value,
+    notes:document.getElementById('f-notes').value,
+  };
+  if(editingItemId){
+    const idx=state.items.findIndex(i=>i.id===editingItemId);
+    if(idx>=0) state.items[idx]={...state.items[idx],...data};
+    toast('任务已更新');
+  } else {
+    state.items.push({id:uid(),...data});
+    toast('任务已创建');
+  }
+  saveState(); closeModal(); renderContent();
+}
+
+function deleteItem(id){
+  if(!confirm('确定删除此任务？')) return;
+  state.items=state.items.filter(i=>i.id!==id);
+  saveState(); closeModal(); renderContent(); toast('任务已删除');
+}
+
+function closeModal(e){
+  if(e && e.target!==document.getElementById('overlay')) return;
+  document.getElementById('overlay').classList.add('hidden');
+}
+
+// ── Inline actions ───────────────────────────────────────────
+function setStatus(id,status){
+  const item=state.items.find(i=>i.id===id);
+  if(item){item.status=status;saveState();closePopup();renderContent();}
+}
+function setPriority(id,priority){
+  const item=state.items.find(i=>i.id===id);
+  if(item){item.priority=priority;saveState();closePopup();renderContent();}
+}
+
+// ── Global popup ─────────────────────────────────────────────
+const popup = document.getElementById('global-popup');
+
+function showPopup(trigger, html){
+  popup.innerHTML = html;
+  popup.classList.add('open');
+  const r = trigger.getBoundingClientRect();
+  const pw = 176; // popup width
+  const ph = popup.scrollHeight || 260;
+  // horizontal: center on trigger, clamp to viewport
+  let left = r.left + r.width/2 - pw/2;
+  left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+  // vertical: prefer below, flip above if not enough room
+  let top;
+  if(r.bottom + ph + 10 < window.innerHeight){
+    top = r.bottom + 6;
+  } else {
+    top = r.top - ph - 6;
+  }
+  popup.style.left = left+'px';
+  popup.style.top  = top+'px';
+  popup.style.width = pw+'px';
+}
+
+function showStatusPop(e, id){
+  e.stopPropagation();
+  const html = STATUS_OPTIONS.map(s=>
+    `<button class="status-pop-btn" style="background:${s.color}" onclick="setStatus('${id}','${s.label}')">${s.label}</button>`
+  ).join('');
+  showPopup(e.currentTarget, html);
+}
+
+function showPriorityPop(e, id){
+  e.stopPropagation();
+  const html = PRIORITY_OPTIONS.map(p=>
+    `<div class="pri-pop-item" onclick="setPriority('${id}','${p.label}')"><span class="pri-dot" style="background:${p.color}"></span>${p.label}</div>`
+  ).join('');
+  showPopup(e.currentTarget, html);
+}
+
+function closePopup(){popup.classList.remove('open');}
+document.addEventListener('click', e=>{
+  if(!popup.contains(e.target)) closePopup();
+});
+document.getElementById('content').addEventListener('scroll', closePopup, {passive:true});
+
+// ── Status cell (badge or subtask bar) ───────────────────────
+function renderStatusCell(item){
+  const subs = item.subtasks||[];
+  const st   = statusInfo(item.status);
+
+  // No subtasks → normal badge
+  if(!subs.length){
+    return `<div class="status-badge" style="background:${st.color};cursor:pointer" onclick="showStatusPop(event,'${item.id}')">${item.status}</div>`;
+  }
+
+  // Count each status
+  const counts = {};
+  subs.forEach(s=>{ counts[s.status]=(counts[s.status]||0)+1; });
+  const total = subs.length;
+
+  // Build segments in a fixed order for visual consistency
+  const order = ['已完成','进行中','待审核','卡住了','未开始'];
+  const segs = order
+    .filter(label => counts[label])
+    .map(label => ({
+      label,
+      color: statusInfo(label).color,
+      pct: Math.round(counts[label]/total*100),
+      cnt: counts[label],
+    }));
+
+  const tooltip = segs.map(s=>`${s.label}:${s.cnt}`).join(' / ');
+  const bars = segs.map(s=>
+    `<div class="seg" style="width:${s.pct}%;background:${s.color}" data-tip="${s.label} ${s.cnt}/${total}"></div>`
+  ).join('');
+
+  return `<div class="sub-status-bar" title="${tooltip}" onclick="toggleSubtasks('${item.id}')">${bars}</div>`;
+}
+
+// ── Meeting Notes ────────────────────────────────────────────
+let activeNoteId = null;
+
+// Returns week label or formatted date string
+function weekLabel(dateStr){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const note  = new Date(dateStr); note.setHours(0,0,0,0);
+  // Monday of current week
+  const monday = d => { const dt=new Date(d); dt.setDate(dt.getDate()-((dt.getDay()+6)%7)); return dt; };
+  const thisMonday  = monday(today);
+  const lastMonday  = new Date(thisMonday); lastMonday.setDate(lastMonday.getDate()-7);
+  const last2Monday = new Date(thisMonday); last2Monday.setDate(last2Monday.getDate()-14);
+  if(note >= thisMonday)  return '这周';
+  if(note >= lastMonday)  return '上周';
+  if(note >= last2Monday) return '上上周';
+  // older: show "M月D日"
+  return `${note.getMonth()+1}月${note.getDate()}日`;
+}
+
+function renderNotes(){
+  if(!state.notes) state.notes=[];
+  const notes=state.notes;
+  const sorted=notes.slice().sort((a,b)=>b.date.localeCompare(a.date));
+
+  // Group by week label, preserving order
+  const groups=[]; const seen={};
+  sorted.forEach(n=>{
+    const lbl=weekLabel(n.date);
+    if(!seen[lbl]){ seen[lbl]=true; groups.push({lbl,items:[]}); }
+    groups[groups.findIndex(g=>g.lbl===lbl)].items.push(n);
+  });
+
+  const listHTML = sorted.length
+    ? groups.map(g=>`
+        <div style="padding:6px 16px 2px;font-size:11px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.5px">${g.lbl}</div>
+        ${g.items.map(n=>`
+          <div class="note-item ${n.id===activeNoteId?'active':''}" onclick="openNote('${n.id}')">
+            <div class="note-title">${n.title||'无标题'}</div>
+            <div class="note-meta">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px">${n.attendees||''}</span>
+              <span style="flex-shrink:0">${n.date}</span>
+            </div>
+            <div class="note-preview">${(n.body||'').replace(/\n/g,' ')}</div>
+          </div>`).join('')}`).join('')
+    : `<div style="padding:24px;text-align:center;color:#bbb;font-size:13px">暂无纪要</div>`;
+
+  const editorHTML = activeNoteId
+    ? buildNoteEditor(state.notes.find(n=>n.id===activeNoteId))
+    : `<div id="notes-empty"><div class="big-icon">📝</div><div style="font-size:14px">选择或新建一条会议纪要</div></div>`;
+
+  document.getElementById('content').innerHTML=`
+    <div id="notes-layout">
+      <div id="notes-list">
+        <div id="notes-list-header">
+          <h3>会议纪要</h3>
+          <button class="note-add-btn" onclick="newNote()">＋ 新建</button>
+        </div>
+        <div id="notes-list-items">${listHTML}</div>
+      </div>
+      <div id="notes-editor">${editorHTML}</div>
+    </div>`;
+}
+
+function buildNoteEditor(note){
+  if(!note) return '';
+  return `
+    <div id="note-editor-header">
+      <input id="note-title-input" value="${note.title||''}" placeholder="会议标题…"
+             oninput="updateNoteField('${note.id}','title',this.value)">
+      <button class="note-del-btn" onclick="deleteNote('${note.id}')" title="删除">🗑</button>
+    </div>
+    <div id="note-meta-bar">
+      <span>📅 <input type="date" value="${note.date}" style="border:none;outline:none;font-size:12px;color:#888;cursor:pointer"
+            onchange="updateNoteField('${note.id}','date',this.value)"></span>
+      <span>👥 <input value="${note.attendees||''}" placeholder="参会人员…"
+            style="border:none;outline:none;font-size:12px;color:#888;width:200px"
+            oninput="updateNoteField('${note.id}','attendees',this.value)"></span>
+    </div>
+    <div id="note-body">
+      <textarea id="note-body-input" placeholder="在此记录会议内容、决议、行动项…"
+                oninput="updateNoteField('${note.id}','body',this.value)">${note.body||''}</textarea>
+    </div>`;
+}
+
+function openNote(id){
+  activeNoteId=id;
+  renderNotes();
+  // focus body
+  setTimeout(()=>document.getElementById('note-body-input')?.focus(),50);
+}
+
+function newNote(){
+  const note={id:uid(),title:'',date:new Date().toISOString().slice(0,10),attendees:'',body:''};
+  if(!state.notes) state.notes=[];
+  state.notes.unshift(note);
+  activeNoteId=note.id;
+  saveState(); renderNotes();
+  setTimeout(()=>document.getElementById('note-title-input')?.focus(),50);
+}
+
+function updateNoteField(id,field,val){
+  const note=state.notes.find(n=>n.id===id);
+  if(note){ note[field]=val; saveState(); }
+  // refresh list titles live
+  const listEl=document.getElementById('notes-list-items');
+  if(listEl) listEl.querySelectorAll('.note-item').forEach(el=>{
+    if(el.onclick?.toString().includes(id)){
+      const t=el.querySelector('.note-title');
+      if(t&&field==='title') t.textContent=val||'无标题';
+    }
+  });
+}
+
+function deleteNote(id){
+  if(!confirm('确定删除这条会议纪要？')) return;
+  state.notes=state.notes.filter(n=>n.id!==id);
+  if(activeNoteId===id) activeNoteId=state.notes[0]?.id||null;
+  saveState(); renderNotes(); toast('纪要已删除');
+}
+
+// ── Timeline days hint ───────────────────────────────────────
+function calcDays(){
+  const s=document.getElementById('f-start')?.value;
+  const e=document.getElementById('f-due')?.value;
+  const hint=document.getElementById('days-hint');
+  if(!hint) return;
+  if(s && e && e>=s){
+    const d=Math.round((new Date(e)-new Date(s))/86400000)+1;
+    hint.textContent=`⏱ 共 ${d} 天`;
+  } else if(s && e && e<s){
+    hint.textContent='⚠️ 截止日期不能早于起始日期';
+    hint.style.color='#e2445c';
+    return;
+  } else {
+    hint.textContent='';
+  }
+  hint.style.color='#888';
+}
+
+// ── Subtasks ─────────────────────────────────────────────────
+const expandedItems = new Set();
+
+function toggleSubtasks(itemId){
+  if(expandedItems.has(itemId)) expandedItems.delete(itemId);
+  else expandedItems.add(itemId);
+  renderContent();
+}
+
+function addSubtask(parentId){
+  const name=prompt('新建子任务名称：');
+  if(!name||!name.trim()) return;
+  const parent=state.items.find(i=>i.id===parentId);
+  if(!parent) return;
+  if(!parent.subtasks) parent.subtasks=[];
+  parent.subtasks.push({id:uid(),name:name.trim(),status:'未开始',assignee:parent.assignee});
+  expandedItems.add(parentId);
+  saveState(); renderContent(); toast('子任务已添加');
+}
+
+function editSubtask(parentId, subId){
+  const parent=state.items.find(i=>i.id===parentId);
+  const sub=parent?.subtasks?.find(s=>s.id===subId);
+  if(!sub) return;
+  const name=prompt('修改子任务名称：',sub.name);
+  if(name&&name.trim()){sub.name=name.trim();saveState();renderContent();}
+}
+
+function deleteSubtask(parentId, subId){
+  const parent=state.items.find(i=>i.id===parentId);
+  if(!parent) return;
+  parent.subtasks=parent.subtasks.filter(s=>s.id!==subId);
+  saveState(); renderContent(); toast('子任务已删除');
+}
+
+function showSubStatusPop(e, parentId, subId){
+  e.stopPropagation();
+  const html=STATUS_OPTIONS.map(s=>
+    `<button class="status-pop-btn" style="background:${s.color}" onclick="setSubStatus('${parentId}','${subId}','${s.label}')">${s.label}</button>`
+  ).join('');
+  showPopup(e.currentTarget, html);
+}
+
+function setSubStatus(parentId, subId, status){
+  const parent=state.items.find(i=>i.id===parentId);
+  const sub=parent?.subtasks?.find(s=>s.id===subId);
+  if(sub){sub.status=status;saveState();closePopup();renderContent();}
+}
+
+// ── Sidebar toggle (mobile) ──────────────────────────────────
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open')}
+
+// ── Toast ────────────────────────────────────────────────────
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+// ── Init ─────────────────────────────────────────────────────
+renderSidebar();
+renderContent();
+</script>
+</body>
+</html>
